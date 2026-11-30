@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حضور الحافلة - السفرة</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<style>
+:root{--g:#0f766e;--bg:#f1f5f9;--c:#fff;--t:#0f172a;--r:#dc2626}
+*{box-sizing:border-box;font-family:Tahoma,Arial,sans-serif}
+body{margin:0;background:var(--bg);color:var(--t);padding:14px}
+.box{max-width:720px;margin:0 auto 14px;background:var(--c);border-radius:14px;padding:16px;box-shadow:0 1px 4px #0002}
+h1,h2{margin:0 0 10px;color:var(--g)}
+input,textarea,button{width:100%;padding:12px;margin:5px 0;border-radius:10px;border:1px solid #cbd5e1;font-size:16px}
+button{background:var(--g);color:#fff;border:0;font-weight:bold;cursor:pointer}
+button.o{background:#64748b}button.r{background:var(--r)}
+.row{display:flex;gap:8px}.row>*{flex:1}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{border-bottom:1px solid #e2e8f0;padding:7px;text-align:center}
+th{background:#f8fafc}td:nth-child(2){text-align:right}
+.ok{color:#16a34a;font-size:20px}.no{color:#cbd5e1}
+.big{font-size:22px;text-align:center;padding:14px}
+.msg{padding:12px;border-radius:10px;text-align:center;margin-top:8px}
+.good{background:#dcfce7}.bad{background:#fee2e2}
+.hide{display:none}
+.stat{display:flex;gap:6px;text-align:center}.stat div{flex:1;background:#f0fdfa;border-radius:10px;padding:8px}
+#qr{display:flex;justify-content:center;margin:10px}
+@media print{body{background:#fff}.box{box-shadow:none}.np{display:none!important}.pr{display:block!important}}
+.pr{display:none;text-align:center}
+#slips{display:none;grid-template-columns:repeat(3,1fr);gap:0}
+.slip{border:1px dashed #000;padding:8px;text-align:center;break-inside:avoid;height:7.4cm;overflow:hidden}
+.slip b{display:block;font-size:14px;margin:2px 0}
+.slip .cd{font-size:24px;font-weight:bold;letter-spacing:4px;border:1px solid #000;border-radius:6px;margin:4px 6px;padding:2px}
+.slip .sq{display:flex;justify-content:center}
+.slip small{font-size:10px}
+@media print{body.sl .box,body.sl #aLogin{display:none!important}body.sl #slips{display:grid}@page{margin:8mm}}
+</style>
+</head>
+<body>
+
+<!-- ===== إعداد Firebase: ضع بيانات مشروعك هنا ===== -->
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyCEXUZrnfbX2BxMBbken2rmJRKlFXnAsv8",
+  authDomain: "school-trip-c820a.firebaseapp.com",
+  projectId: "school-trip-c820a",
+  appId: "1:311733999617:web:139ad42afc9f78375a4800"
+};
+const ADMIN_EMAIL = "admin@trip.com"; // البريد الذي أنشأته في Authentication
+const TRIP_NAME = "سفرة الطلاب إلى كربلاء المقدسة";
+</script>
+
+<!-- ===== صفحة الطالب ===== -->
+<div id="student" class="hide">
+  <div class="box">
+    <h1>🚌 <span id="sTitle"></span></h1>
+    <div id="sLogin">
+      <p>اكتب رمزك المكوّن من أرقام:</p>
+      <input id="code" inputmode="numeric" maxlength="6" placeholder="------" style="text-align:center;font-size:26px;letter-spacing:6px">
+      <button onclick="studentLogin()">دخول</button>
+    </div>
+    <div id="sMain" class="hide">
+      <div class="big" id="sName"></div>
+      <div class="msg" id="sRound"></div>
+      <button id="sBtn" onclick="board()" style="font-size:20px;padding:18px"></button>
+      <div id="sMsg"></div>
+    </div>
+    <p style="text-align:center;margin:14px 0 0"><a href="#" onclick="showAdmin();return false" style="color:#94a3b8;font-size:12px">دخول المدير</a></p>
+  </div>
+</div>
+
+<!-- ===== صفحة المدير ===== -->
+<div id="admin" class="hide">
+  <div id="aLogin" class="box">
+    <h1>دخول المدير</h1>
+    <input id="pin" type="password" placeholder="كلمة المرور" style="direction:ltr">
+    <button onclick="adminLogin()">دخول</button>
+  </div>
+  <div id="aMain" class="hide">
+    <div class="box np">
+      <h1><span id="aTitle"></span></h1>
+      <h2>مرحلة الحضور الحالية</h2>
+      <div class="row">
+        <button id="rb1" class="o" onclick="setRound(1)">1) الانطلاق</button>
+        <button id="rb2" class="o" onclick="setRound(2)">2) النجف</button>
+        <button id="rb3" class="o" onclick="setRound(3)">3) العودة</button>
+      </div>
+      <button class="r" onclick="setRound(0)">إيقاف الحضور</button>
+    </div>
+    <div class="box np">
+      <h2>إضافة طلاب (اسم في كل سطر)</h2>
+      <textarea id="names" rows="5" placeholder="أحمد علي&#10;محمد حسن"></textarea>
+      <button onclick="addStudents()">إضافة وتوليد الرموز</button>
+    </div>
+    <div class="box np">
+      <h2>باركود الدخول</h2>
+      <p>يمسحه الطالب بهاتفه فتفتح صفحة الركوب.</p>
+      <div id="qr"></div>
+      <button onclick="window.print()">🖨 طباعة ورقة الباركود والرموز</button>
+      <button class="o" onclick="printSlips()">✂️ طباعة قصاصات الطلاب (رمز + باركود لكل طالب)</button>
+    </div>
+    <div id="slips"></div>
+    <div class="box">
+      <div class="stat np" id="stats"></div>
+      <h2>قائمة الطلاب</h2>
+      <table><thead><tr><th>#</th><th>الاسم</th><th>الرمز</th><th>الانطلاق</th><th>النجف</th><th>العودة</th><th class="np"></th></tr></thead>
+      <tbody id="rows"></tbody></table>
+    </div>
+    <div class="box pr" id="printSheet"></div>
+  </div>
+</div>
+
+<script>
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const $ = id => document.getElementById(id);
+const NAMES = {1:"الانطلاق", 2:"النجف", 3:"العودة"};
+const BTN = {1:"ركب الحافلة", 2:"ركب الحافلة المتوجهة إلى كربلاء المقدسة", 3:"ركب الحافلة للعودة"};
+let student = null, round = 0, all = [];
+
+$("sTitle").textContent = TRIP_NAME; $("aTitle").textContent = TRIP_NAME;
+$("student").classList.remove("hide");
+function showAdmin(){ $("student").classList.add("hide"); $("admin").classList.remove("hide"); }
+
+db.doc("settings/trip").onSnapshot(d => {
+  round = d.exists ? d.data().round : 0;
+  [1,2,3].forEach(i => $("rb"+i).className = round === i ? "" : "o");
+  renderStudentRound();
+});
+
+/* ---------- الطالب ---------- */
+async function studentLogin() {
+  const c = $("code").value.trim();
+  if (!c) return;
+  if (!/^\d{6}$/.test(c)) { alert("الرمز غير صحيح"); return; }
+  const d = await db.collection("students").doc(c).get();
+  if (!d.exists) { alert("الرمز غير صحيح"); return; }
+  student = {id: d.id, ...d.data()};
+  $("sLogin").classList.add("hide"); $("sMain").classList.remove("hide");
+  $("sName").textContent = student.name;
+  db.collection("students").doc(d.id).onSnapshot(s => { student = {id: s.id, ...s.data()}; renderStudentRound(); });
+}
+function renderStudentRound() {
+  if (!student) return;
+  const b = $("sBtn"), r = $("sRound");
+  if (!round) { r.textContent = "لم يتم تفعيل الحضور بعد، انتظر المدير"; r.className = "msg bad"; b.classList.add("hide"); return; }
+  const done = student["b"+round];
+  r.textContent = "الحضور الحالي: " + NAMES[round]; r.className = "msg";
+  b.textContent = BTN[round]; b.classList.toggle("hide", !!done);
+  $("sMsg").innerHTML = done ? '<div class="msg good">✅ تم تسجيل ركوبك، شكراً</div>' : "";
+}
+async function board() {
+  if (!round || student["b"+round]) return;
+  await db.collection("students").doc(student.id).update({["b"+round]: firebase.firestore.FieldValue.serverTimestamp()});
+}
+
+/* ---------- المدير ---------- */
+async function adminLogin() {
+  try { await firebase.auth().signInWithEmailAndPassword(ADMIN_EMAIL, $("pin").value); }
+  catch (e) { return alert("البريد أو كلمة المرور غير صحيحة"); }
+  $("aLogin").classList.add("hide"); $("aMain").classList.remove("hide");
+  const url = location.origin + location.pathname;
+  new QRCode($("qr"), {text: url, width: 200, height: 200});
+  db.collection("students").orderBy("created").onSnapshot(s => {
+    all = s.docs.map(d => ({id: d.id, ...d.data()})); renderAdmin();
+  });
+}
+function setRound(n) { db.doc("settings/trip").set({round: n}); }
+async function addStudents() {
+  const list = $("names").value.split("\n").map(x => x.trim()).filter(Boolean);
+  const used = new Set(all.map(s => s.code));
+  const batch = db.batch(); let t = Date.now();
+  for (const name of list) {
+    let c; do { c = String(Math.floor(100000 + Math.random()*900000)); } while (used.has(c));
+    used.add(c);
+    batch.set(db.collection("students").doc(c), {name, code: c, created: t++});
+  }
+  await batch.commit(); $("names").value = "";
+}
+function renderAdmin() {
+  const mark = v => v ? '<span class="ok">✔</span>' : '<span class="no">○</span>';
+  $("rows").innerHTML = all.map((s,i) => `<tr><td>${i+1}</td><td>${esc(s.name)}</td><td>${s.code}</td>
+    <td>${mark(s.b1)}</td><td>${mark(s.b2)}</td><td>${mark(s.b3)}</td>
+    <td class="np"><button class="r" style="padding:4px;margin:0" onclick="del('${s.id}')">✕</button></td></tr>`).join("");
+  $("stats").innerHTML = [1,2,3].map(n => `<div>${NAMES[n]}<br><b>${all.filter(s=>s["b"+n]).length} / ${all.length}</b></div>`).join("");
+  const url = location.origin + location.pathname;
+  $("printSheet").innerHTML = `<h2>${esc(TRIP_NAME)}</h2><div id="pqr" style="display:flex;justify-content:center"></div>
+    <p>امسح الباركود، اكتب رمزك، ثم اضغط «ركب الحافلة»</p>`;
+  new QRCode($("pqr"), {text: url, width: 220, height: 220});
+}
+function printSlips() {
+  if (!all.length) return alert("لا يوجد طلاب");
+  const base = location.origin + location.pathname;
+  const box = $("slips"); box.innerHTML = "";
+  all.forEach((s, i) => {
+    const d = document.createElement("div"); d.className = "slip";
+    d.innerHTML = `<small>${esc(TRIP_NAME)}</small><b>${esc(s.name)}</b><div class="sq" id="sq${i}"></div><div class="cd">${s.code}</div><small>امسح الباركود واكتب الرمز ثم اضغط «ركب الحافلة»</small>`;
+    box.appendChild(d);
+    new QRCode($("sq"+i), {text: base + "?c=" + s.code, width: 110, height: 110});
+  });
+  document.body.classList.add("sl");
+  setTimeout(() => { window.print(); document.body.classList.remove("sl"); }, 500);
+}
+const pre = new URLSearchParams(location.search).get("c");
+if (pre) $("code").value = pre;
+function del(id) { if (confirm("حذف الطالب؟")) db.collection("students").doc(id).delete(); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+</script>
+</body>
+</html>
