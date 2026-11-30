@@ -7,7 +7,6 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <style>
 :root{--g:#0f766e;--bg:#f1f5f9;--c:#fff;--t:#0f172a;--r:#dc2626}
 *{box-sizing:border-box;font-family:Tahoma,Arial,sans-serif}
@@ -49,7 +48,7 @@ const firebaseConfig = {
   projectId: "school-trip-c820a",
   appId: "1:311733999617:web:139ad42afc9f78375a4800"
 };
-const ADMIN_EMAIL = "admin@trip.com"; // البريد الذي أنشأته في Authentication
+const ADMIN_PIN = "123123"; // رمز المدير
 const TRIP_NAME = "سفرة الطلاب إلى كربلاء المقدسة";
 </script>
 
@@ -76,7 +75,7 @@ const TRIP_NAME = "سفرة الطلاب إلى كربلاء المقدسة";
 <div id="admin" class="hide">
   <div id="aLogin" class="box">
     <h1>دخول المدير</h1>
-    <input id="pin" type="password" placeholder="كلمة المرور" style="direction:ltr">
+    <input id="pin" type="password" placeholder="رمز المدير" style="direction:ltr">
     <button onclick="adminLogin()">دخول</button>
   </div>
   <div id="aMain" class="hide">
@@ -158,9 +157,8 @@ async function board() {
 }
 
 /* ---------- المدير ---------- */
-async function adminLogin() {
-  try { await firebase.auth().signInWithEmailAndPassword(ADMIN_EMAIL, $("pin").value); }
-  catch (e) { return alert("البريد أو كلمة المرور غير صحيحة"); }
+function adminLogin() {
+  if ($("pin").value !== ADMIN_PIN) return alert("الرمز غير صحيح");
   $("aLogin").classList.add("hide"); $("aMain").classList.remove("hide");
   const url = location.origin + location.pathname;
   new QRCode($("qr"), {text: url, width: 200, height: 200});
