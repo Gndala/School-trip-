@@ -97,7 +97,7 @@ const TRIP_NAME = "سفرة الطلاب إلى كربلاء المقدسة";
       <button onclick="addStudents()">إضافة وتوليد الرموز</button>
       <button class="o" onclick="addBuiltin()">📋 إضافة قائمة الطلاب الجاهزة (49 طالباً)</button>
       <h2 style="margin-top:14px">أو استيراد ملف Excel / CSV</h2>
-      <p style="font-size:13px;margin:0">الأعمدة بالترتيب: التسلسل، الاسم، الصف، الشعبة (يمكن أن يبدأ الملف بصف عناوين)</p>
+      <p style="font-size:13px;margin:0">عمودان: التسلسل ثم الاسم (يمكن أن يبدأ الملف بصف عناوين)</p>
       <input type="file" id="file" accept=".xlsx,.xls,.csv" onchange="importFile(this)">
     </div>
     <div class="box np">
@@ -111,7 +111,7 @@ const TRIP_NAME = "سفرة الطلاب إلى كربلاء المقدسة";
     <div class="box">
       <div class="stat np" id="stats"></div>
       <h2>قائمة الطلاب</h2>
-      <table><thead><tr><th>#</th><th>الاسم</th><th>الصف</th><th>الرمز</th><th>الانطلاق</th><th>النجف</th><th>العودة</th><th class="np"></th></tr></thead>
+      <table><thead><tr><th>#</th><th>الاسم</th><th>الرمز</th><th>الانطلاق</th><th>النجف</th><th>العودة</th><th class="np"></th></tr></thead>
       <tbody id="rows"></tbody></table>
     </div>
     <div class="box pr" id="printSheet"></div>
@@ -185,35 +185,40 @@ async function addBuiltin() {
 }
 async function importFile(inp) {
   const f = inp.files[0]; if (!f) return;
+  let rows;
   try {
+    if (typeof XLSX === "undefined") throw new Error("مكتبة Excel لم تُحمَّل، تأكد من الإنترنت وأعد فتح الصفحة");
     const wb = XLSX.read(await f.arrayBuffer(), {type: "array"});
     const data = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, defval: ""});
     const t = v => String(v).trim();
-    let rows = data.filter(r => t(r[1]));
+    rows = data.filter(r => t(r[1]));
     if (rows.length && isNaN(Number(t(rows[0][0])))) rows.shift(); // صف العناوين
-    rows = rows.map(r => ({serial: t(r[0]), name: t(r[1]), grade: t(r[2]), section: t(r[3])}));
-    if (!rows.length) return alert("لم أجد أسماء في الملف");
-    if (confirm("استيراد " + rows.length + " طالب؟")) await addRows(rows);
-  } catch (e) { alert("تعذر قراءة الملف"); }
+    rows = rows.map(r => ({serial: t(r[0]), name: t(r[1])}));
+  } catch (e) { inp.value = ""; return alert("تعذر قراءة الملف: " + e.message); }
   inp.value = "";
+  if (!rows.length) return alert("لم أجد أسماء في الملف");
+  if (confirm("استيراد " + rows.length + " طالب؟")) await addRows(rows);
 }
 async function addRows(rows) {
   if (!rows.length) return false;
+  try {
   const used = new Set(all.map(s => s.code)); let t = Date.now();
   for (let i = 0; i < rows.length; i += 400) {
     const batch = db.batch();
     for (const r of rows.slice(i, i + 400)) {
       let c; do { c = String(Math.floor(100000 + Math.random()*900000)); } while (used.has(c));
       used.add(c);
-      batch.set(db.collection("students").doc(c), {serial: "", grade: "", section: "", ...r, code: c, created: t++});
+      batch.set(db.collection("students").doc(c), {serial: "", ...r, code: c, created: t++});
     }
     await batch.commit();
   }
+  alert("تمت إضافة " + rows.length + " طالب");
   return true;
+  } catch (e) { alert("تعذر الحفظ في قاعدة البيانات: " + e.message); return false; }
 }
 function renderAdmin() {
   const mark = v => v ? '<span class="ok">✔</span>' : '<span class="no">○</span>';
-  $("rows").innerHTML = all.map((s,i) => `<tr><td>${esc(s.serial||i+1)}</td><td>${esc(s.name)}</td><td>${esc((s.grade||"")+" "+(s.section||""))}</td><td>${s.code}</td>
+  $("rows").innerHTML = all.map((s,i) => `<tr><td>${esc(s.serial||i+1)}</td><td>${esc(s.name)}</td><td>${s.code}</td>
     <td>${mark(s.b1)}</td><td>${mark(s.b2)}</td><td>${mark(s.b3)}</td>
     <td class="np"><button class="r" style="padding:4px;margin:0" onclick="del('${s.id}')">✕</button></td></tr>`).join("");
   $("stats").innerHTML = [1,2,3].map(n => `<div>${NAMES[n]}<br><b>${all.filter(s=>s["b"+n]).length} / ${all.length}</b></div>`).join("");
@@ -228,7 +233,7 @@ function printSlips() {
   const box = $("slips"); box.innerHTML = "";
   all.forEach((s, i) => {
     const d = document.createElement("div"); d.className = "slip";
-    d.innerHTML = `<small>${esc(TRIP_NAME)}</small><b>${esc(s.name)}</b><small>${esc((s.grade||"")+" "+(s.section||""))}</small><div class="sq" id="sq${i}"></div><div class="cd">${s.code}</div><small>امسح الباركود واكتب الرمز ثم اضغط «ركب الحافلة»</small>`;
+    d.innerHTML = `<small>${esc(TRIP_NAME)}</small><b>${esc(s.name)}</b><div class="sq" id="sq${i}"></div><div class="cd">${s.code}</div><small>امسح الباركود واكتب الرمز ثم اضغط «ركب الحافلة»</small>`;
     box.appendChild(d);
     new QRCode($("sq"+i), {text: base + "?c=" + s.code, width: 110, height: 110});
   });
