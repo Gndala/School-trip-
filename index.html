@@ -50,6 +50,7 @@ const firebaseConfig = {
   appId: "1:311733999617:web:139ad42afc9f78375a4800"
 };
 const ADMIN_PIN = "123123"; // رمز المدير
+const BUILTIN = ["منتظر جبار لعيبي", "حسن رحيم سلمان", "حيدر طاهر لطيف", "ذو الفقار علي غالب", "حسين علاء ناصر", "حسين محمد نمر", "سجاد صادق عبد", "عباس محمد نوري", "محمد صفاء حاجم", "زين العابدين مهدي", "رضا وسام عبد", "محمدعلاء عبدالعزيز", "مرتضى عباس سعد", "رضا عباس سعد", "محمد رضا حسين", "رضا محمد جاسم", "رضا احمد حسن", "منتظر علاء مالك", "محمد عدي لطيف", "حسين مشتاق عبدالرزاق", "مصطفى علي عيسى", "علي رائدعلي", "حسين حكمت", "علي صفاء خلف", "فضل عادل نوري", "محمد ساجد طعمة", "محمد حسسين غازي", "عباس عبدالله علي", "حمزة اسعد عبدالصاحب", "حسن حيدر عبدالصاحب", "عقيل مسلم حسن", "سيف فالح سالم", "علي اثير عبدالقادر", "مصطفى حمدي يحيى", "معتز امجد مرزوق", "محسن فالح", "حسن اياد بارون", "محمد عدن بارون", "حسين سالم", "حسين بسام عبدالغني", "علي مرتضى علي", "علي سهيل هندي", "محمد حيدر عبد ناصر", "محمد احسان فالح", "مهدي عباس كعيد", "علي رضا جمال مصطفى", "احمد مهند ناطق", "رضا حسين جابر", "علاء حيدر عبدالجبار"]; // قائمة الطلاب المدمجة
 const TRIP_NAME = "سفرة الطلاب إلى كربلاء المقدسة";
 </script>
 
@@ -94,6 +95,7 @@ const TRIP_NAME = "سفرة الطلاب إلى كربلاء المقدسة";
       <h2>إضافة طلاب (اسم في كل سطر)</h2>
       <textarea id="names" rows="5" placeholder="أحمد علي&#10;محمد حسن"></textarea>
       <button onclick="addStudents()">إضافة وتوليد الرموز</button>
+      <button class="o" onclick="addBuiltin()">📋 إضافة قائمة الطلاب الجاهزة (49 طالباً)</button>
       <h2 style="margin-top:14px">أو استيراد ملف Excel / CSV</h2>
       <p style="font-size:13px;margin:0">الأعمدة بالترتيب: التسلسل، الاسم، الصف، الشعبة (يمكن أن يبدأ الملف بصف عناوين)</p>
       <input type="file" id="file" accept=".xlsx,.xls,.csv" onchange="importFile(this)">
@@ -174,6 +176,12 @@ function setRound(n) { db.doc("settings/trip").set({round: n}); }
 async function addStudents() {
   const rows = $("names").value.split("\n").map(x => x.trim()).filter(Boolean).map(name => ({name}));
   if (await addRows(rows)) $("names").value = "";
+}
+async function addBuiltin() {
+  const have = new Set(all.map(s => s.name));
+  const rows = BUILTIN.map((name, i) => ({serial: String(i + 1), name})).filter(r => !have.has(r.name));
+  if (!rows.length) return alert("الأسماء مضافة مسبقاً");
+  if (confirm("إضافة " + rows.length + " طالب وتوليد رموزهم؟")) await addRows(rows);
 }
 async function importFile(inp) {
   const f = inp.files[0]; if (!f) return;
