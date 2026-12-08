@@ -30,7 +30,7 @@ th{background:#f8fafc}td:nth-child(2){text-align:right}
 #qr{display:flex;justify-content:center;margin:10px}
 @media print{body{background:#fff}.box{box-shadow:none}.np{display:none!important}.pr{display:block!important}body.qs .box:not(.pr){display:none!important}body.ls .pr{display:none!important}}
 .pr{display:none;text-align:center}
-#slips{display:none;grid-template-columns:repeat(2,8.6cm);justify-content:center;gap:0}
+#slips{display:none;grid-template-columns:repeat(auto-fill,8.6cm);justify-content:center;gap:0}
 .slip{width:8.6cm;height:5.4cm;border:1px dashed #555;padding:.25cm .3cm;break-inside:avoid;display:flex;flex-direction:column;overflow:hidden;color:#0f172a;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .slip .hd{display:flex;align-items:center;gap:.2cm;border-bottom:2px solid #b8860b;padding-bottom:.12cm}
 .slip .hd img{width:1.35cm;height:1.35cm}
@@ -44,6 +44,10 @@ th{background:#f8fafc}td:nth-child(2){text-align:right}
 .slip .sq{width:2.3cm;height:2.3cm;display:flex}
 .slip .sq img,.slip .sq canvas{width:100%!important;height:100%!important}
 .slip .ft{border-top:1px solid #cbd5e1;padding-top:.1cm;text-align:center;font-size:9.5px;color:#334155}
+#cbar{display:none}
+body.cv .box,body.cv #aLogin{display:none!important}
+body.cv #slips{display:grid}
+body.cv #cbar{display:flex;gap:8px;position:sticky;top:0;background:#f1f5f9;padding:8px 0;z-index:5}
 @media print{body.sl .box,body.sl #aLogin{display:none!important}body.sl #slips{display:grid}@page{margin:8mm}}
 </style>
 </head>
@@ -89,8 +93,9 @@ const TRIP_NAME = "سفرة الطلاب إلى كربلاء المقدسة";
     <button onclick="adminLogin()">دخول</button>
   </div>
   <div id="aMain" class="hide">
+    <div id="cbar" class="np"><button class="o" onclick="setMode('')">← رجوع</button><button onclick="window.print()">🖨 طباعة / حفظ PDF</button></div>
     <div class="box np">
-      <h1><span id="aTitle"></span></h1>
+      <h1><span id="aTitle"></span> <small style="font-size:11px;color:#94a3b8">v5</small></h1>
       <h2>مرحلة الحضور الحالية</h2>
       <div class="row">
         <button id="rb1" class="o" onclick="setRound(1)">1) الانطلاق</button>
@@ -240,7 +245,7 @@ const LOGO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIwAAACMCAYAAACuwEE+
 const SCHOOL = "ثانوية نهج البلاغة الأهلية";
 const ADDRESS = "البصرة – أم قصر – شارع 16";
 // نبقي صنف الطباعة بعد window.print() لأن متصفح الهاتف يجهّز المعاينة بعد عودة الدالة (القواعد تعمل في الطباعة فقط ولا تغيّر الشاشة)
-function setMode(m) { document.body.classList.remove("sl", "qs", "ls"); document.body.classList.add(m); }
+function setMode(m) { document.body.classList.remove("sl", "qs", "ls", "cv"); if (m) document.body.classList.add(m); }
 function printMode(m) { setMode(m); setTimeout(() => window.print(), 400); }
 function printSlips() {
   if (!all.length) return alert("لا يوجد طلاب");
@@ -254,8 +259,8 @@ function printSlips() {
     box.appendChild(d);
     new QRCode($("sq"+i), {text: base + "?c=" + s.code, width: 110, height: 110});
   });
-  setMode("sl");
-  setTimeout(() => window.print(), 800);
+  setMode("cv"); window.scrollTo(0, 0); // تُعرض الهويات على الشاشة ثم تطبعها من زر الطباعة
+
 }
 const pre = new URLSearchParams(location.search).get("c");
 if (pre) $("code").value = pre;
